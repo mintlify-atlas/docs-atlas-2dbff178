@@ -1,0 +1,328 @@
+---
+title: "Site Data Schema"
+description: "Complete JSON schema reference for Sherlock's site manifest (data.json)."
+---
+
+Sherlock's site manifest is a JSON file where each top-level key is a human-readable site name, and each value is an object describing how to probe for a username on that site.
+
+The schema is formally defined at:
+```
+sherlock_project/resources/data.schema.json
+```
+
+The live manifest is fetched from GitHub at startup unless `--local` or `--json` is passed. The `$schema` key at the top of the file references the JSON Schema draft used for validation.
+
+## Top-level structure
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/sherlock-project/sherlock/master/sherlock_project/resources/data.schema.json",
+  "SiteName": {
+    "url": "https://example.com/users/{}",
+    "urlMain": "https://example.com/",
+    "errorType": "status_code",
+    "username_claimed": "blue"
+  }
+}
+```
+
+Every key that does not start with `$` is treated as a site entry. The `$schema` property is stripped before processing.
+
+## Site entry fields
+
+### Required fields
+
+<ParamField path="url" type="string" required>
+  The URL pattern for a user's profile page. The literal string `{}` is replaced with the username at runtime. Spaces in usernames are percent-encoded to `%20`.
+
+  ```json
+  "url": "https://github.com/{}"
+  ```
+</ParamField>
+
+<ParamField path="urlMain" type="string" required>
+  The site's main homepage URL. Used as the `url_main` column in CSV/XLSX exports and as human-readable context in output.
+
+  ```json
+  "urlMain": "https://github.com/"
+  ```
+</ParamField>
+
+<ParamField path="errorType" type="string | string[]" required>
+  The detection method to use. Must be one of `"message"`, `"status_code"`, or `"response_url"`, or an array containing any combination of these three values.
+
+  When an array is provided, each method is evaluated and the result is aggregated: `AVAILABLE` from any method takes precedence until all methods have been checked.
+
+  See [Detection methods](/reference/detection-methods) for a full explanation of each method.
+
+  ```json
+  "errorType": "status_code"
+  ```
+
+  ```json
+  "errorType": ["message", "status_code"]
+  ```
+</ParamField>
+
+<ParamField path="username_claimed" type="string" required>
+  A username that is known to be claimed on this site. Used during development and testing to verify that the detection logic correctly identifies an existing account.
+
+  ```json
+  "username_claimed": "blue"
+  ```
+</ParamField>
+
+### Conditional required fields
+
+These fields are required only when the corresponding `errorType` is used.
+
+<ParamField path="errorMsg" type="string | string[]">
+  **Required when `errorType` includes `"message"`.**
+
+  Text that appears in the response body when the username is **not found**. Sherlock marks the username as `AVAILABLE` if any of these strings are present in the HTML response, and `CLAIMED` if none are found.
+
+  Accepts a single string or an array of strings (any match triggers `AVAILABLE`).
+
+  ```json
+  "errorMsg": "Page Not Found"
+  ```
+
+  ```json
+  "errorMsg": [
+    "<title>Error something went wrong.</title>",
+    "<head><title>404 Not Found</title></head>"
+  ]
+  ```
+</ParamField>
+
+<ParamField path="errorCode" type="integer | integer[]">
+  **Only allowed when `errorType` includes `"status_code"`. Optional.**
+
+  The HTTP status code (or codes) that indicate the username is **not found**. Any response code in this list maps to `AVAILABLE`. A 2xx response not in this list maps to `CLAIMED`. A 3xx/4xx/5xx response not in this list also maps to `AVAILABLE`.
+
+  If omitted, the default rule applies: any 2xx → `CLAIMED`, any non-2xx → `AVAILABLE`.
+
+  ```json
+  "errorCode": 404
+  ```
+
+  ```json
+  "errorCode": [404, 410]
+  ```
+</ParamField>
+
+<ParamField path="errorUrl" type="string">
+  **Required when `errorType` is `"response_url"`.**
+
+  The URL that the site redirects to when a username is **not found**. Redirects are disabled for this detection method, so the actual redirect target is never followed — only the presence of a redirect (non-2xx status) is checked.
+
+  ```json
+  "errorUrl": "https://www.avizo.cz/"
+  ```
+</ParamField>
+
+### Optional fields
+
+<ParamField path="urlProbe" type="string">
+  An alternative URL to send the probe request to, when the profile URL itself does not return a reliable result. `{}` is replaced with the username at runtime.
+
+  Use this when:
+  - The site has an API endpoint that returns cleaner status codes than the profile page.
+  - The profile page requires JavaScript rendering.
+  - A POST endpoint is more reliable than a GET to the profile URL.
+
+  The `url` field is still used as the user-facing profile link in output; `urlProbe` is only used for the HTTP request.
+
+  ```json
+  "urlProbe": "https://graphql.anilist.co/"
+  ```
+</ParamField>
+
+<ParamField path="regexCheck" type="string">
+  A regular expression that the username must match before Sherlock makes a request. Usernames that do not match are assigned status `ILLEGAL` and no HTTP request is sent.
+
+  Use this to avoid sending requests for usernames that are structurally invalid for a given site (e.g., too short, too long, contain disallowed characters).
+
+  ```json
+  "regexCheck": "^[A-Za-z0-9]{4,12}$"
+  ```
+
+  ```json
+  "regexCheck": "^[A-Za-z0-9_]{2,20}$"
+  ```
+</ParamField>
+
+<ParamField path="isNSFW" type="boolean" default="false">
+  Marks the site as Not Safe For Work (adult content). Sites with `isNSFW: true` are excluded from runs unless the `--nsfw` flag is passed.
+
+  ```json
+  "isNSFW": true
+  ```
+</ParamField>
+
+<ParamField path="headers" type="object">
+  Additional HTTP request headers to send when probing this site. These are merged into Sherlock's default headers, overriding any duplicate keys.
+
+  Sherlock sends `User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:129.0) Gecko/20100101 Firefox/129.0` by default.
+
+  ```json
+  "headers": {
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://example.com/"
+  }
+  ```
+</ParamField>
+
+<ParamField path="request_method" type="string">
+  The HTTP method to use for the probe request. One of `"GET"`, `"POST"`, `"HEAD"`, or `"PUT"`.
+
+  If omitted, Sherlock automatically selects:
+  - `HEAD` for `status_code` detection (body not needed)
+  - `GET` for `message` and `response_url` detection (body required)
+
+  ```json
+  "request_method": "POST"
+  ```
+</ParamField>
+
+<ParamField path="request_payload" type="object">
+  The JSON body to send with a `POST` or `PUT` request. The string `{}` within any value is replaced with the username at runtime. The payload is sent with `Content-Type: application/json`.
+
+  ```json
+  "request_payload": {
+    "query": "query($name:String){User(name:$name){id}}",
+    "variables": {
+      "name": "{}"
+    }
+  }
+  ```
+</ParamField>
+
+<ParamField path="tags" type="string | string[]">
+  Metadata tags for the site. Accepted values: `"adult"`, `"gaming"`. Accepts a single string or an array.
+
+  ```json
+  "tags": "gaming"
+  ```
+
+  ```json
+  "tags": ["adult", "gaming"]
+  ```
+</ParamField>
+
+<ParamField path="__comment__" type="string">
+  Internal documentation comment for site maintainers. This field is never parsed or used by Sherlock at runtime — it exists solely to explain non-obvious configuration choices that a commit message would not adequately capture.
+
+  ```json
+  "__comment__": "This site returns 200 for all URLs; detection relies on errorMsg in the page body."
+  ```
+</ParamField>
+
+## Complete examples by detection method
+
+### `status_code` detection
+
+The simplest and most common method. Sherlock sends a `HEAD` request and checks the HTTP status code.
+
+```json
+{
+  "2Dimensions": {
+    "errorType": "status_code",
+    "url": "https://2Dimensions.com/a/{}",
+    "urlMain": "https://2Dimensions.com/",
+    "username_claimed": "blue"
+  }
+}
+```
+
+With an explicit error code and regex restriction:
+
+```json
+{
+  "Anilist": {
+    "errorType": "status_code",
+    "regexCheck": "^[A-Za-z0-9]{2,20}$",
+    "request_method": "POST",
+    "request_payload": {
+      "query": "query($name:String){User(name:$name){id}}",
+      "variables": {
+        "name": "{}"
+      }
+    },
+    "url": "https://anilist.co/user/{}/",
+    "urlMain": "https://anilist.co/",
+    "urlProbe": "https://graphql.anilist.co/",
+    "username_claimed": "Josh"
+  }
+}
+```
+
+### `message` detection
+
+Sherlock sends a `GET` request and searches the response body for the `errorMsg` string(s).
+
+```json
+{
+  "1337x": {
+    "errorType": "message",
+    "errorMsg": [
+      "<title>Error something went wrong.</title>",
+      "<head><title>404 Not Found</title></head>"
+    ],
+    "regexCheck": "^[A-Za-z0-9]{4,12}$",
+    "url": "https://www.1337x.to/user/{}/",
+    "urlMain": "https://www.1337x.to/",
+    "username_claimed": "FitGirl"
+  }
+}
+```
+
+### `response_url` detection
+
+Sherlock sends a `GET` request with redirects **disabled** and checks whether the server returns a 2xx (profile exists) or a redirect/error (profile absent).
+
+```json
+{
+  "Avizo": {
+    "errorType": "response_url",
+    "errorUrl": "https://www.avizo.cz/",
+    "url": "https://www.avizo.cz/{}/",
+    "urlMain": "https://www.avizo.cz/",
+    "username_claimed": "blue"
+  }
+}
+```
+
+## Schema validation
+
+The manifest schema is defined using JSON Schema Draft 2020-12. To validate a custom data file against the schema:
+
+```bash
+# Using ajv-cli
+npx ajv-cli validate \
+  -s sherlock_project/resources/data.schema.json \
+  -d sherlock_project/resources/data.json
+```
+
+The schema enforces:
+- `errorMsg` is present when `errorType` includes `"message"`
+- `errorUrl` is present when `errorType` includes `"response_url"`
+- `errorCode` is only used when `errorType` includes `"status_code"`
+- No additional properties beyond those documented here
+
+## See also
+
+<CardGroup cols={2}>
+  <Card title="Detection methods" icon="magnifying-glass" href="/reference/detection-methods">
+    Deep dive into how each errorType works at runtime.
+  </Card>
+  <Card title="Adding sites" icon="plus" href="/contributing/adding-sites">
+    Step-by-step guide to contributing a new site entry.
+  </Card>
+  <Card title="Custom data file" icon="file-code" href="/configuration/custom-data">
+    How to use a custom data.json with --json or --local.
+  </Card>
+  <Card title="Exit codes" icon="circle-check" href="/reference/exit-codes">
+    QueryStatus values including ILLEGAL for regexCheck failures.
+  </Card>
+</CardGroup>

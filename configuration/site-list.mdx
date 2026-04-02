@@ -1,0 +1,107 @@
+---
+title: "Site List"
+description: "Control which sites Sherlock checks — use the live list, a local copy, or filter by name, NSFW status, and exclusions."
+---
+
+Sherlock maintains a manifest of 400+ social networks to probe. By default, it fetches the latest version of this manifest directly from GitHub so you always have the most current site data without needing to upgrade Sherlock itself.
+
+## Default behavior
+
+When you run Sherlock without any site-related flags, it fetches the site manifest from:
+
+```
+https://raw.githubusercontent.com/sherlock-project/sherlock/master/sherlock_project/resources/data.json
+```
+
+It also fetches a false-positive exclusion list and silently removes any sites on it before running checks. NSFW sites are excluded by default.
+
+## Flags that control the site list
+
+### `--local` — use the bundled data file
+
+Pass `--local` (or `-l`) to skip the network fetch and use the `data.json` file that shipped with your installed version of Sherlock. The exclusion list is also skipped when `--local` is used.
+
+```bash
+sherlock user123 --local
+```
+
+Use this when you are offline, want reproducible results across runs, or need to avoid the startup delay from fetching the remote manifest.
+
+### `--site` — limit checks to specific sites
+
+Pass `--site SITE_NAME` to restrict the search to one or more sites. Site names are matched case-insensitively. Repeat the flag to add more sites.
+
+```bash
+sherlock user123 --site GitHub --site Twitter
+```
+
+<Note>
+  If a site name passed to `--site` is not found in the manifest, Sherlock prints an error and exits. Site names must match those defined as keys in `data.json` (e.g. `GitHub`, `Instagram`, `1337x`).
+</Note>
+
+Sites listed with `--site` are also exempted from both the NSFW filter and the false-positive exclusion list, so they will always be checked even if they would otherwise be skipped.
+
+### `--nsfw` — include adult content sites
+
+Sites marked with `"isNSFW": true` in the manifest are excluded by default. Pass `--nsfw` to include them.
+
+```bash
+sherlock user123 --nsfw
+```
+
+### `--ignore-exclusions` — bypass the false-positive exclusion list
+
+Sherlock fetches a community-maintained exclusion list of sites that produce frequent false positives:
+
+```
+https://raw.githubusercontent.com/sherlock-project/sherlock/refs/heads/exclusions/false_positive_exclusions.txt
+```
+
+Any site on this list is removed from the active site set before checks run. To disable this filtering and check all sites regardless, pass `--ignore-exclusions`.
+
+```bash
+sherlock user123 --ignore-exclusions
+```
+
+<Warning>
+  Bypassing exclusions may produce more false positives. Sites end up on the exclusion list because they reliably return incorrect results — use this flag with that in mind.
+</Warning>
+
+## Example commands
+
+<CodeGroup>
+
+```bash Specific sites only
+sherlock user123 --site GitHub --site Twitter
+```
+
+```bash Use local bundled data
+sherlock user123 --local
+```
+
+```bash Include NSFW sites
+sherlock user123 --nsfw
+```
+
+```bash Bypass false-positive exclusions
+sherlock user123 --ignore-exclusions
+```
+
+</CodeGroup>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Custom site data" href="/configuration/custom-data">
+    Load a custom site manifest from a file, URL, or GitHub PR.
+  </Card>
+  <Card title="Detection methods" href="/reference/detection-methods">
+    How Sherlock determines whether a username exists on a site.
+  </Card>
+  <Card title="Data schema reference" href="/reference/data-schema">
+    Full reference for all fields in the site manifest format.
+  </Card>
+  <Card title="CLI flags" href="/reference/cli-flags">
+    Complete list of command-line options.
+  </Card>
+</CardGroup>

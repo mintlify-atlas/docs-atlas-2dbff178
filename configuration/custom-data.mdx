@@ -1,0 +1,207 @@
+---
+title: "Custom site data"
+description: "Supply your own site manifest to Sherlock using a local file, a remote URL, or a GitHub pull request number."
+---
+
+The `--json` flag (short form: `-j`) lets you replace the default site manifest with your own. This is useful for testing new sites before contributing them upstream, running Sherlock against a private list of targets, or reviewing an open pull request.
+
+## Three accepted forms
+
+<AccordionGroup>
+  <Accordion title="Local file path">
+    Point `--json` at a JSON file on disk. Both absolute and relative paths are accepted.
+
+    ```bash
+    sherlock user123 --json /path/to/my-sites.json
+    sherlock user123 --json ./custom-sites.json
+    ```
+  </Accordion>
+
+  <Accordion title="Remote URL">
+    Point `--json` at any publicly accessible URL that returns a valid JSON manifest.
+
+    ```bash
+    sherlock user123 --json https://example.com/sites.json
+    ```
+
+    Sherlock fetches the URL with a 30-second timeout and parses the response as JSON.
+  </Accordion>
+
+  <Accordion title="GitHub pull request number">
+    Pass a numeric string and Sherlock treats it as a pull request number against the `sherlock-project/sherlock` repository. It resolves the PR's head commit SHA and fetches the `data.json` from that commit automatically.
+
+    ```bash
+    sherlock user123 --json 1234
+    ```
+
+    This is the standard way to test a pending community contribution without merging it first.
+  </Accordion>
+</AccordionGroup>
+
+## Manifest format
+
+A custom manifest is a JSON object where each key is a human-readable site name and the value is an object describing how to probe that site.
+
+### Required fields
+
+| Field | Type | Description |
+|---|---|---|
+| `url` | string | Profile URL template. Use `{}` as the placeholder for the username. |
+| `urlMain` | string | Homepage of the site (used for display only). |
+| `errorType` | string or array | Detection method(s): `status_code`, `message`, or `response_url`. |
+| `username_claimed` | string | A username known to exist on the site (used for internal validation). |
+
+### Optional fields
+
+| Field | Type | Description |
+|---|---|---|
+| `urlProbe` | string | Alternate URL to probe instead of `url` (useful when the profile page redirects or is slow). |
+| `regexCheck` | string | Regular expression the username must match before a request is sent. Non-matching usernames are reported as `ILLEGAL` without making a network request. |
+| `isNSFW` | boolean | Mark the site as adult content. It will be excluded from results unless `--nsfw` is passed. |
+| `headers` | object | Extra HTTP headers to include with every request to this site. |
+| `request_method` | string | HTTP method to use: `GET`, `POST`, `HEAD`, or `PUT`. If omitted, Sherlock picks `HEAD` for `status_code` detection and `GET` for `message` and `response_url` detection. |
+| `request_payload` | object | JSON body to send with POST or PUT requests. Use `{}` as a placeholder for the username in values. |
+| `errorMsg` | string or array | String(s) that appear in the response body when the username does **not** exist. Required when `errorType` includes `message`. |
+| `errorCode` | integer or array | HTTP status code(s) that indicate the username does **not** exist. Required when `errorType` includes `status_code`. Defaults: any non-2xx status means not found. |
+| `errorUrl` | string | URL that the site redirects to when the username does **not** exist. Required when `errorType` is `response_url`. |
+| `tags` | string or array | Categorization tags. Accepted values: `adult`, `gaming`. |
+
+### Minimal example
+
+```json
+{
+  "ExampleSite": {
+    "url": "https://example.com/user/{}",
+    "urlMain": "https://example.com",
+    "errorType": "status_code",
+    "username_claimed": "admin"
+  }
+}
+```
+
+The `{}` in `url` is replaced with the username being searched. So a search for `alice` would probe `https://example.com/user/alice`.
+
+## `errorType` in depth
+
+The `errorType` field tells Sherlock how to decide whether a username was found. You can specify a single method as a string, or combine multiple methods as an array.
+
+<Tabs>
+  <Tab title="status_code">
+    Sherlock checks the HTTP response status code.
+
+    - A `2xx` response means the account **exists**.
+    - A non-`2xx` response (or any code listed in `errorCode`) means the account **does not exist**.
+
+    ```json
+    {
+      "MySite": {
+        "url": "https://mysite.com/users/{}",
+        "urlMain": "https://mysite.com",
+        "errorType": "status_code",
+        "username_claimed": "admin"
+      }
+    }
+    ```
+
+    Use this method when the site returns `404` for missing profiles and `200` for existing ones.
+  </Tab>
+
+  <Tab title="message">
+    Sherlock fetches the full page body and looks for a specific error string.
+
+    - If the `errorMsg` string is **absent** from the response, the account **exists**.
+    - If the `errorMsg` string is **present**, the account **does not exist**.
+
+    ```json
+    {
+      "MySite": {
+        "url": "https://mysite.com/users/{}",
+        "urlMain": "https://mysite.com",
+        "errorType": "message",
+        "errorMsg": "User not found",
+        "username_claimed": "admin"
+      }
+    }
+    ```
+
+    You can pass an array of strings to `errorMsg` — any match means the account does not exist.
+
+    Use this method when the site always returns `200` but includes an error message in the HTML for missing profiles.
+  </Tab>
+
+  <Tab title="response_url">
+    Sherlock checks whether the request is redirected.
+
+    - A `2xx` response with no redirect means the account **exists**.
+    - Any redirect or non-`2xx` response means the account **does not exist**.
+
+    ```json
+    {
+      "MySite": {
+        "url": "https://mysite.com/users/{}",
+        "urlMain": "https://mysite.com",
+        "errorType": "response_url",
+        "errorUrl": "https://mysite.com/login",
+        "username_claimed": "admin"
+      }
+    }
+    ```
+
+    Use this method when the site redirects (e.g. to a login page) for missing profiles.
+  </Tab>
+</Tabs>
+
+## Username validation with `regexCheck`
+
+The `regexCheck` field is a regular expression applied to the username before any network request is made. If the username does not match, Sherlock skips the site and reports the result as `ILLEGAL`.
+
+```json
+{
+  "MySite": {
+    "url": "https://mysite.com/users/{}",
+    "urlMain": "https://mysite.com",
+    "errorType": "status_code",
+    "username_claimed": "admin",
+    "regexCheck": "^[A-Za-z0-9_]{3,20}$"
+  }
+}
+```
+
+This avoids sending requests for usernames that the site would reject outright (e.g. too short, containing invalid characters). It also prevents false positives when a site returns `200` for any URL regardless of whether the user exists.
+
+## Full example with optional fields
+
+```json
+{
+  "ExampleForum": {
+    "url": "https://forum.example.com/members/{}/",
+    "urlMain": "https://forum.example.com",
+    "urlProbe": "https://forum.example.com/api/users/{}",
+    "errorType": "message",
+    "errorMsg": ["Member not found", "No such user"],
+    "username_claimed": "admin",
+    "regexCheck": "^[A-Za-z0-9_-]{3,30}$",
+    "headers": {
+      "Accept-Language": "en-US"
+    },
+    "tags": "gaming"
+  }
+}
+```
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Data schema reference" href="/reference/data-schema">
+    Full schema specification for the site manifest format.
+  </Card>
+  <Card title="Detection methods" href="/reference/detection-methods">
+    Detailed explanation of how each errorType works internally.
+  </Card>
+  <Card title="Adding sites" href="/contributing/adding-sites">
+    How to contribute new sites to the official Sherlock manifest.
+  </Card>
+  <Card title="Site list" href="/configuration/site-list">
+    Control which sites from the manifest are actually checked.
+  </Card>
+</CardGroup>

@@ -1,0 +1,207 @@
+---
+title: "Development Setup"
+description: "Set up a local Sherlock development environment, run the test suite, and use the developer tooling."
+---
+
+## Prerequisites
+
+- Python 3.9 or later
+- git
+- [Poetry](https://python-poetry.org/) (optional — pip works too)
+
+---
+
+## Setup
+
+<Steps>
+  <Step title="Fork and clone the repository">
+    Fork [sherlock-project/sherlock](https://github.com/sherlock-project/sherlock) on GitHub, then clone your fork:
+
+    ```bash
+    git clone https://github.com/YOUR_USERNAME/sherlock.git
+    cd sherlock
+    ```
+  </Step>
+
+  <Step title="Install in editable mode with dev dependencies">
+    <Tabs>
+      <Tab title="pip">
+        ```bash
+        pip install -e ".[dev]"
+        ```
+
+        The `[dev]` extra installs everything in the `dev` dependency group from `pyproject.toml`:
+        - `jsonschema` — validates `data.json` against the schema in tests
+        - `rstr` — generates random strings from regex patterns for test cases
+        - `pytest` — test runner
+        - `pytest-xdist` — parallel test execution
+      </Tab>
+      <Tab title="Poetry">
+        ```bash
+        poetry install --with dev
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Verify the installation">
+    ```bash
+    sherlock --version
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Running tests
+
+<Tabs>
+  <Tab title="All tests">
+    Run the full test suite (excludes tests marked `validate_targets`, which send real network requests):
+
+    ```bash
+    pytest
+    ```
+  </Tab>
+  <Tab title="Offline only">
+    Run only tests that do not require internet access:
+
+    ```bash
+    pytest -m "not online"
+    ```
+  </Tab>
+  <Tab title="Parallel">
+    Speed up the suite with `pytest-xdist`:
+
+    ```bash
+    pytest -n auto
+    ```
+  </Tab>
+</Tabs>
+
+### Test files
+
+| File | What it tests |
+|---|---|
+| `tests/test_manifest.py` | Validates `data.json` against the local schema and (online) the remote schema; checks that known sites return the expected `errorType` |
+| `tests/test_ux.py` | CLI behaviour — NSFW filtering, wildcard username expansion, error output when no username is supplied |
+| `tests/test_version.py` | Ensures `--version` output matches `__version__` in `sherlock_project/__init__.py` and that `__version__` has a single source of truth |
+| `tests/test_probes.py` | Live probe tests for site detection (marked `validate_targets` — not run by default) |
+| `tests/test_validate_targets.py` | Sweeping false-positive / false-negative validation across the full manifest (marked `validate_targets` — not run by default) |
+
+<Note>
+The `validate_targets` tests send a large number of real HTTP requests. Run them only when you need to verify detection accuracy across the full site list, and expect them to take several minutes.
+
+```bash
+pytest -m validate_targets
+```
+</Note>
+
+### Running the manifest test alone
+
+If you've edited `data.json`, run just the schema validation test before committing:
+
+```bash
+pytest tests/test_manifest.py
+```
+
+---
+
+## Debugging a specific site
+
+Use `--local` to run against your working copy of `data.json` rather than the installed package data, and `--site` to scope the run to one site:
+
+```bash
+sherlock --local --site "SiteName" some_username
+```
+
+Add `--dump-response` to print the raw response Sherlock receives — useful for confirming which `errorType` to use or why a detection is incorrect:
+
+```bash
+sherlock --local --site "SiteName" --dump-response some_username
+```
+
+---
+
+## Developer scripts
+
+### `devel/site-list.py`
+
+This script does two things:
+
+1. Regenerates `output/sites.mdx` — the alphabetical list of supported sites used in the documentation.
+2. Re-sorts `data.json` keys in alphanumeric order and normalises its formatting.
+
+Run it from the repository root before opening a PR that adds or renames sites:
+
+```bash
+python devel/site-list.py
+```
+
+<Warning>
+The script overwrites `data.json` in place. Make sure your changes are committed or stashed before running it so you can review the diff.
+</Warning>
+
+---
+
+## Code style
+
+Sherlock follows the settings in `.editorconfig`. The key rules:
+
+| Setting | Value |
+|---|---|
+| Indent style | spaces |
+| Indent size (general) | 2 |
+| Indent size (`.py` files) | 4 |
+| Line endings | LF |
+| Charset | UTF-8 |
+| Trailing whitespace | trimmed (except Markdown) |
+| Final newline | required |
+| Quote type (Python) | double |
+
+Python linting is handled by [Ruff](https://docs.astral.sh/ruff/). To run the linter:
+
+```bash
+pip install ruff
+ruff check
+```
+
+Ruff is also run in CI via tox (`tox -e lint`).
+
+---
+
+## CI and tox
+
+The project uses tox to run tests across multiple Python versions. The environments defined in `tox.ini` are:
+
+| Environment | Description |
+|---|---|
+| `lint` | Ruff linting |
+| `py310` – `py313` | Full test suite under each supported Python version |
+| `offline` | Tests not marked `online` — suitable for environments without internet access |
+
+To run a specific tox environment locally:
+
+```bash
+pip install tox
+tox -e py312
+```
+
+---
+
+## Security reporting
+
+If you find a security vulnerability, do not open a public issue. Report it privately using [GitHub's security advisory form](https://github.com/sherlock-project/sherlock/security/advisories/new). Low-severity issues that are unlikely to be exploited may be reported as normal GitHub issues.
+
+See [SECURITY.md](https://github.com/sherlock-project/sherlock/blob/main/.github/SECURITY.md) for the full policy.
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Adding sites" icon="plus" href="/contributing/adding-sites">
+    Add a new social network to Sherlock's manifest
+  </Card>
+  <Card title="Data schema reference" icon="file-code" href="/reference/data-schema">
+    Every field in data.json explained
+  </Card>
+</CardGroup>

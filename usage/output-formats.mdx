@@ -1,0 +1,177 @@
+---
+title: "Output formats"
+description: "Save Sherlock results as plain text, CSV, or Microsoft Excel XLSX files."
+---
+
+Sherlock can write results to disk in three formats. You can enable multiple formats in the same run.
+
+## Plain text (TXT)
+
+By default, Sherlock prints results to the terminal but does **not** write a file unless you pass `--txt`:
+
+```bash
+sherlock --txt user123
+```
+
+This creates `user123.txt` in the current working directory containing one found URL per line, plus a total count at the end:
+
+```
+https://www.1337x.to/user/user123/
+https://ask.fm/user123
+https://www.github.com/user123
+https://www.reddit.com/user/user123
+Total Websites Username Detected On : 4
+```
+
+To disable the file (for example, if you have `--txt` in a shell alias), pass `--no-txt`:
+
+```bash
+sherlock --no-txt user123
+```
+
+## Specifying the output file or folder
+
+### Single username — custom file name
+
+Use `--output FILE` (or `-o FILE`) to write results to a specific file instead of the default `username.txt`:
+
+```bash
+sherlock --output ~/reports/john_doe.txt johndoe
+```
+
+`--output` can only be used when searching a single username.
+
+### Multiple usernames — output folder
+
+Use `--folderoutput FOLDER` (or `-fo FOLDER`) to save each username's results into a dedicated folder. Sherlock creates the folder if it does not exist. Combine with `--txt`, `--csv`, or `--xlsx` to specify which format(s) to write:
+
+```bash
+sherlock --txt --folderoutput ~/results user1 user2 user3
+```
+
+This produces:
+
+```
+~/results/
+├── user1.txt
+├── user2.txt
+└── user3.txt
+```
+
+<Note>
+`--output` and `--folderoutput` are mutually exclusive. Passing both will cause Sherlock to exit with an error.
+</Note>
+
+## CSV
+
+Add `--csv` to create a comma-separated values file named `<username>.csv`:
+
+```bash
+sherlock --csv user123
+```
+
+When combined with `--folderoutput`, the CSV files are placed in the specified folder:
+
+```bash
+sherlock --csv --folderoutput ~/results user1 user2
+```
+
+### CSV columns
+
+| Column | Description |
+| ------ | ----------- |
+| `username` | The username that was searched |
+| `name` | The name of the social network / site |
+| `url_main` | The main URL of the site (home page) |
+| `url_user` | The direct URL to the user's profile |
+| `exists` | Result status string: `Claimed`, `Available`, `Unknown`, `Illegal`, or `WAF` |
+| `http_status` | HTTP status code returned by the site |
+| `response_time_s` | Time in seconds the site took to respond |
+
+### Example CSV rows
+
+```csv
+username,name,url_main,url_user,exists,http_status,response_time_s
+user123,GitHub,https://github.com,https://www.github.com/user123,Claimed,200,0.432
+user123,Twitter,https://twitter.com,https://twitter.com/user123,Available,404,0.318
+```
+
+By default, only found (`CLAIMED`) accounts are included. Pass `--print-all` to include every site regardless of status.
+
+## Excel (XLSX)
+
+Add `--xlsx` to create a Microsoft Excel file named `<username>.xlsx`:
+
+```bash
+sherlock --xlsx user123
+```
+
+The spreadsheet contains the same columns as the CSV format. The `url_main` and `url_user` columns are written as Excel `HYPERLINK` formulas so you can click directly to each profile from within the spreadsheet.
+
+```bash
+# Generate both CSV and XLSX in one run
+sherlock --csv --xlsx user123
+```
+
+## Format comparison
+
+<Tabs>
+  <Tab title="TXT">
+    **File:** `username.txt`
+
+    Best for quick reviews and piping into other tools. Contains only the profile URLs for found accounts, one per line.
+
+    ```bash
+    sherlock --txt user123
+    ```
+  </Tab>
+  <Tab title="CSV">
+    **File:** `username.csv`
+
+    Best for data analysis, importing into spreadsheets, or processing with scripts. Includes status, HTTP codes, and response times.
+
+    ```bash
+    sherlock --csv user123
+    ```
+  </Tab>
+  <Tab title="XLSX">
+    **File:** `username.xlsx`
+
+    Best for sharing results with non-technical stakeholders. Profile URLs are clickable hyperlinks directly in Excel.
+
+    ```bash
+    sherlock --xlsx user123
+    ```
+  </Tab>
+</Tabs>
+
+## Combining formats
+
+You can enable multiple output formats in a single command. For example, to save a text file, a CSV, and an Excel file all at once:
+
+```bash
+sherlock --txt --csv --xlsx user123
+```
+
+To save all formats for multiple usernames in a shared folder:
+
+```bash
+sherlock --txt --csv --xlsx --folderoutput ~/investigation user1 user2 user3
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Basic usage" icon="terminal" href="/usage/basic-usage">
+    Learn how to run searches and control terminal output
+  </Card>
+  <Card title="Advanced options" icon="sliders" href="/usage/advanced-options">
+    Limit searches to specific sites and tune timeouts
+  </Card>
+  <Card title="CLI flags reference" icon="book" href="/reference/cli-flags">
+    Full reference for every available flag
+  </Card>
+  <Card title="Data schema" icon="database" href="/reference/data-schema">
+    Understand the fields in Sherlock's site manifest
+  </Card>
+</CardGroup>

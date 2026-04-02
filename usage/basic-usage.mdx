@@ -1,0 +1,144 @@
+---
+title: "Basic usage"
+description: "Search for usernames across 400+ social networks from the command line."
+---
+
+## Single username
+
+Pass a username as a positional argument to search all supported sites:
+
+```bash
+sherlock user123
+```
+
+Sherlock probes every site concurrently. As results come in, found accounts are printed to the terminal. By default no file is written — use `--txt`, `--csv`, or `--xlsx` to save results to disk.
+
+## Multiple usernames
+
+Pass two or more usernames in a single command to search for all of them in sequence:
+
+```bash
+sherlock user1 user2 user3
+```
+
+Each username produces its own output file — `user1.txt`, `user2.txt`, and `user3.txt`.
+
+## Username variants with `{?}`
+
+Use the `{?}` placeholder in a username to automatically check three common separator variants — `_`, `-`, and `.` — in a single run:
+
+```bash
+sherlock user{?}name
+```
+
+This expands to three separate searches:
+
+| Variant | Checked username |
+| ------- | ---------------- |
+| Underscore | `user_name` |
+| Hyphen | `user-name` |
+| Period | `user.name` |
+
+This is useful when a target may have registered with slight variations of the same handle.
+
+## Controlling terminal output
+
+### Show only found accounts (default)
+
+By default Sherlock only prints sites where the username was found. You can make this explicit with `--print-found`:
+
+```bash
+sherlock --print-found user123
+```
+
+### Show all sites
+
+Use `--print-all` to include sites where the username was **not** found. This produces much more output but gives you full visibility into every site that was checked:
+
+```bash
+sherlock --print-all user123
+```
+
+### Verbose / debug output
+
+Add `--verbose` (or `-v`) to display additional debugging information and per-request timing metrics:
+
+```bash
+sherlock --verbose user123
+```
+
+### Disable color
+
+Use `--no-color` if you are piping output to a file or a tool that does not handle ANSI escape codes:
+
+```bash
+sherlock --no-color user123
+```
+
+### Auto-open results in browser
+
+Pass `--browse` (or `-b`) to automatically open every found account URL in your default browser when the run completes:
+
+```bash
+sherlock --browse user123
+```
+
+<Warning>
+Using `--browse` with a large number of found accounts will open a browser tab for each one. Use it selectively or after narrowing the search with `--site`.
+</Warning>
+
+## Terminal output format
+
+A typical run looks like this:
+
+```console
+[*] Checking username user123 on:
+
+[+] 1337x: https://www.1337x.to/user/user123/
+[+] AskFM: https://ask.fm/user123
+[+] GitHub: https://www.github.com/user123
+[-] Twitter: Not found!
+[+] Reddit: https://www.reddit.com/user/user123
+
+[*] Search completed with 3 results
+```
+
+- `[+]` — account found at that site
+- `[-]` — username not found at that site (only shown with `--print-all`)
+- `[*]` — informational status message
+
+## Saving results to a file
+
+By default Sherlock prints results to the terminal only and does not write any files. Pass `--txt` to save a text file named `<username>.txt` in the current working directory:
+
+```bash
+sherlock --txt user123
+```
+
+The file contains one profile URL per line followed by a total count:
+
+```
+https://www.1337x.to/user/user123/
+https://ask.fm/user123
+https://www.github.com/user123
+Total Websites Username Detected On : 3
+```
+
+Use `--no-txt` to suppress the file if you have `--txt` set in a wrapper script or alias. See [Output formats](/usage/output-formats) for CSV and XLSX options, and for controlling the file name and output folder.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Output formats" icon="file-export" href="/usage/output-formats">
+    Save results as CSV or Excel in addition to plain text
+  </Card>
+  <Card title="Proxy & Tor" icon="shield" href="/usage/proxy-tor">
+    Route requests through a proxy or Tor for anonymous searches
+  </Card>
+  <Card title="Advanced options" icon="sliders" href="/usage/advanced-options">
+    Limit searches to specific sites, adjust timeouts, and more
+  </Card>
+  <Card title="CLI flags reference" icon="terminal" href="/reference/cli-flags">
+    Full reference for every available flag
+  </Card>
+</CardGroup>

@@ -1,97 +1,68 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Sherlock Project"
+description: "Hunt down social media accounts by username across 400+ social networks"
 ---
 
-## Setting up
+Sherlock is a powerful open-source OSINT tool that searches for usernames across hundreds of social media platforms simultaneously. Whether you're a security researcher, penetration tester, or digital investigator, Sherlock helps you find accounts linked to a given username in seconds.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Sherlock via pipx, pip, Docker, or your system's package manager
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Run your first username search in under a minute
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="CLI Reference" icon="terminal" href="/reference/cli-flags">
+    Full reference for every command-line flag and option
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Output Formats" icon="file-export" href="/usage/output-formats">
+    Export results as TXT, CSV, or XLSX files
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What Sherlock does
 
-Everything you need to create world-class documentation.
+Sherlock takes one or more usernames and concurrently probes 400+ social networks, returning links to any accounts it finds. It's used by security professionals for reconnaissance, by researchers for OSINT investigations, and by individuals verifying their own digital footprint.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+<Steps>
+  <Step title="Install Sherlock">
+    ```bash
+    pipx install sherlock-project
+    ```
+  </Step>
+  <Step title="Search for a username">
+    ```bash
+    sherlock user123
+    ```
+  </Step>
+  <Step title="Review your results">
+    Found accounts are printed to the terminal as they are discovered. Add `--txt` to also save results to `user123.txt`.
+  </Step>
+</Steps>
 
-## Need inspiration?
+## Key features
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="400+ sites" icon="globe">
+    Checks social networks, forums, gaming platforms, developer sites, and more in a single run
+  </Card>
+  <Card title="Concurrent requests" icon="bolt">
+    Multi-threaded HTTP session checks all sites simultaneously for fast results
+  </Card>
+  <Card title="Proxy & Tor support" icon="shield">
+    Route requests through a proxy or Tor for anonymous investigations
+  </Card>
+  <Card title="Multiple export formats" icon="table">
+    Save results as plain text, CSV, or Microsoft Excel XLSX files
+  </Card>
+  <Card title="Custom site lists" icon="list">
+    Load your own site manifest from a local file or remote URL
+  </Card>
+  <Card title="Docker support" icon="docker">
+    Run Sherlock in a container with no local Python setup required
+  </Card>
+</CardGroup>
+
+<Note>
+  Sherlock is intended for lawful use only. Only search for usernames you own or have explicit permission to investigate. Unauthorized reconnaissance may violate platform terms of service and applicable laws.
+</Note>

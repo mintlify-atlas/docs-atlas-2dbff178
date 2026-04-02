@@ -1,0 +1,107 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Sherlock Project",
+  "projectDescription": "Hunt down social media accounts by username across 400+ social networks from the command line.",
+  "theme": "aspen",
+  "primaryColor": "#f9e790",
+  "lightColor": "#a49c6c",
+  "darkColor": "#4a4145",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Usage",
+            "pages": [
+              "usage/basic-usage",
+              "usage/output-formats",
+              "usage/proxy-tor",
+              "usage/advanced-options"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/site-list",
+              "configuration/custom-data"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "contributing/adding-sites",
+              "contributing/development"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "reference/cli-flags",
+              "reference/exit-codes"
+            ]
+          },
+          {
+            "group": "Site Manifest",
+            "pages": [
+              "reference/data-schema",
+              "reference/detection-methods"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Username search across 400+ social networks simultaneously",
+    "Concurrent requests with multi-threaded HTTP session",
+    "Multiple output formats: TXT, CSV, XLSX",
+    "Proxy and Tor support for anonymous queries",
+    "Regex-based username validation per site",
+    "WAF detection to reduce false positives",
+    "NSFW site filtering",
+    "Custom site manifest via local or remote JSON",
+    "Docker support for containerized usage",
+    "Apify cloud Actor integration"
+  ],
+  "publicApiSurface": [
+    "sherlock <USERNAMES>",
+    "--verbose / -v",
+    "--output / -o",
+    "--folderoutput / -fo",
+    "--csv",
+    "--xlsx",
+    "--txt",
+    "--site SITE_NAME",
+    "--proxy / -p PROXY_URL",
+    "--tor / -t",
+    "--unique-tor / -u",
+    "--json / -j JSON_FILE",
+    "--timeout TIMEOUT",
+    "--print-all",
+    "--print-found",
+    "--no-color",
+    "--browse / -b",
+    "--local / -l",
+    "--nsfw",
+    "--ignore-exclusions",
+    "--dump-response",
+    "sherlock() Python function",
+    "SitesInformation class",
+    "QueryStatus enum",
+    "QueryResult class"
+  ]
+}

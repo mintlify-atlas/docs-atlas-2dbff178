@@ -1,0 +1,91 @@
+---
+title: "Installation"
+description: "Install Sherlock via pipx, pip, Docker, dnf, or a community-maintained package."
+---
+
+## Requirements
+
+- Python 3.9 or later (not required for Docker)
+
+## Recommended: pipx
+
+[pipx](https://pipx.pypa.io) installs Sherlock into an isolated environment and makes the `sherlock` command available globally without affecting your system Python.
+
+```bash
+pipx install sherlock-project
+```
+
+## Other installation methods
+
+<Tabs>
+  <Tab title="pip">
+    If you prefer plain pip, install directly into your active environment:
+
+    ```bash
+    pip install sherlock-project
+    ```
+
+    <Tip>Using a virtual environment (`python -m venv .venv`) keeps your system Python clean.</Tip>
+  </Tab>
+  <Tab title="Docker">
+    Run Sherlock in a container — no Python setup required:
+
+    ```bash
+    docker run -it --rm sherlock/sherlock USERNAME
+    ```
+
+    To search for a username and write the output file to your current directory:
+
+    ```bash
+    docker run -it --rm -v "$PWD:/results" sherlock/sherlock --output /results/USERNAME.txt USERNAME
+    ```
+  </Tab>
+  <Tab title="dnf (Fedora)">
+    Install the official Fedora package:
+
+    ```bash
+    dnf install sherlock-project
+    ```
+  </Tab>
+  <Tab title="Community packages">
+    The following packages are maintained by the community and are **not** directly supported by the Sherlock Project:
+
+    | Platform | Command |
+    |---|---|
+    | Debian (≥ 13) | `apt install sherlock` |
+    | Ubuntu (≥ 22.10) | `apt install sherlock` |
+    | Homebrew (macOS/Linux) | `brew install sherlock` |
+    | Kali Linux | `apt install sherlock` |
+    | BlackArch | `pacman -S sherlock` |
+
+    <Warning>
+      Packages for **ParrotOS** and **Ubuntu 24.04** are known to be broken. Users on these systems should use pipx, pip, or Docker instead.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Verify your installation
+
+After installing, confirm Sherlock is available and check the version:
+
+```bash
+sherlock --version
+```
+
+You should see output similar to:
+
+```
+Sherlock: Find Usernames Across Social Networks (Version 0.16.0)
+...
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Run your first username search in under a minute
+  </Card>
+  <Card title="Basic usage" icon="terminal" href="/usage/basic-usage">
+    Learn the common flags and search patterns
+  </Card>
+</CardGroup>

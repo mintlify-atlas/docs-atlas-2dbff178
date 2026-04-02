@@ -1,0 +1,170 @@
+---
+title: "Exit Codes & Status Values"
+description: "Process exit codes and per-site query status values returned by Sherlock."
+---
+
+Sherlock produces two distinct kinds of status information: **process exit codes** (returned to the shell) and **query status values** (per-site results shown during a run).
+
+## Process exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0`  | Success — Sherlock completed normally. |
+| `1`  | Error — Invalid arguments, all specified sites not found, file not found, or unrecoverable startup failure. |
+| `0` (Ctrl+C) | Graceful interrupt — `SIGINT` is caught and Sherlock calls `sys.exit(0)`, so partial results are preserved without a traceback. |
+
+<Note>
+  When `--site` is used and none of the specified site names match any entry in the data file, Sherlock prints an error and exits with code `1`. If at least one site matches, the run continues and exits with `0`.
+</Note>
+
+### When exit code 1 is produced
+
+- Combining `--output` and `--folderoutput` at the same time.
+- Using `--output` with more than one username.
+- The data file path does not end in `.json`.
+- The data file URL returns a non-200 response.
+- The data file cannot be parsed as valid JSON.
+- A GitHub pull request number supplied to `--json` does not exist.
+
+## Query status values
+
+Each site checked during a run is assigned one of the following `QueryStatus` values. These appear in the terminal output and are written to the `exists` column in CSV/XLSX exports.
+
+<AccordionGroup>
+
+<Accordion title="CLAIMED — Username found" icon="circle-check" defaultOpen={true}>
+
+**String value:** `"Claimed"`
+
+The username exists on this site. Sherlock detected the account using the site's configured detection method.
+
+Terminal output appearance:
+```
+[+] GitHub: https://github.com/johndoe
+```
+
+In CSV/XLSX exports, the `exists` column contains `"Claimed"`.
+
+</Accordion>
+
+<Accordion title="AVAILABLE — Username not found" icon="circle-xmark">
+
+**String value:** `"Available"`
+
+The username does not exist on this site. The site returned the expected "not found" signal — either an error message in the page body, a non-2xx HTTP status, or a redirect indicating absence.
+
+Terminal output appearance (visible only with `--print-all`):
+```
+[-] Instagram: Not Found!
+```
+
+</Accordion>
+
+<Accordion title="UNKNOWN — Error during detection" icon="circle-question">
+
+**String value:** `"Unknown"`
+
+An error occurred while checking this site, so the result is indeterminate. Common causes:
+
+- Network timeout (exceeds `--timeout` value)
+- DNS resolution failure
+- TCP connection refused
+- HTTP error during request
+- Proxy error
+
+The specific error type is appended to the status in parentheses when `--verbose` is active:
+```
+[?] SomeSite: Unknown (Timeout Error)
+```
+
+<Tip>
+  Increase `--timeout` or verify network connectivity if you see many `UNKNOWN` results. A value of `60` seconds (the default) is sufficient for most sites.
+</Tip>
+
+</Accordion>
+
+<Accordion title="ILLEGAL — Username invalid for this site" icon="ban">
+
+**String value:** `"Illegal"`
+
+The username does not satisfy the site's `regexCheck` pattern, so no HTTP request was made. This is not a detection failure — it means the username format is structurally incompatible with the site's username rules (e.g., too short, contains disallowed characters, or exceeds the maximum length).
+
+Example: a site that only allows `[A-Za-z0-9]{4,12}` will mark a username like `jo` or `john.doe` as `ILLEGAL` without ever contacting the server.
+
+Terminal output appearance (visible only with `--print-all`):
+```
+[!] 1337x: Illegal
+```
+
+`ILLEGAL` results are always skipped cleanly — they do not count as errors and do not affect overall success/failure.
+
+</Accordion>
+
+<Accordion title="WAF — Blocked by web application firewall" icon="shield-halved">
+
+**String value:** `"WAF"`
+
+Sherlock's request was intercepted by a web application firewall (WAF) before it could reach the site's actual content. The response body matched one of Sherlock's WAF fingerprints rather than a real profile or 404 page.
+
+Currently detected WAF signatures:
+
+| WAF | Detection fingerprint |
+|-----|-----------------------|
+| Cloudflare challenge page | CSS spinner class in response body (fingerprinted 2024-05-13) |
+| Cloudflare error page | `<span id="challenge-error-text">` element (fingerprinted 2024-11-11) |
+| AWS CloudFront | `AwsWafIntegration.forceRefreshToken` JavaScript call (fingerprinted 2024-11-11) |
+| PerimeterX / Human Security | `perimeterxIdentifiers` JavaScript object property (fingerprinted 2024-04-09) |
+
+<Warning>
+  A `WAF` result means Sherlock **could not determine** whether the account exists. The username may or may not be claimed on that site — WAF blocks produce false negatives. Consider using `--proxy` or `--timeout` adjustments if WAF blocks are frequent.
+</Warning>
+
+Terminal output appearance (visible only with `--print-all`):
+```
+[!] SomeSite: WAF
+```
+
+</Accordion>
+
+</AccordionGroup>
+
+## Status values in output files
+
+### CSV columns
+
+When exporting with `--csv`, the `exists` column contains the string representation of the `QueryStatus` value:
+
+```csv
+username,name,url_main,url_user,exists,http_status,response_time_s
+johndoe,GitHub,https://github.com/,https://github.com/johndoe,Claimed,200,0.312
+johndoe,Instagram,https://www.instagram.com/,https://www.instagram.com/johndoe/,Available,404,0.198
+johndoe,SomeSlowSite,https://example.com/,https://example.com/johndoe,Unknown,?,
+```
+
+### Filtering output
+
+By default, only `CLAIMED` results are printed to the terminal. Use these flags to change that behavior:
+
+| Flag | Effect |
+|------|--------|
+| `--print-found` (default) | Show only `CLAIMED` results in terminal output. |
+| `--print-all` | Show all results including `AVAILABLE`, `UNKNOWN`, `ILLEGAL`, and `WAF`. |
+
+Both `--print-found` and `--print-all` also control which rows are included in CSV and XLSX exports when both flags are evaluated together.
+
+## See also
+
+<CardGroup cols={2}>
+  <Card title="CLI flags reference" icon="terminal" href="/reference/cli-flags">
+    All command-line options with defaults and examples.
+  </Card>
+  <Card title="Detection methods" icon="magnifying-glass" href="/reference/detection-methods">
+    How Sherlock determines CLAIMED vs AVAILABLE for each site.
+  </Card>
+  <Card title="Site data schema" icon="file-code" href="/reference/data-schema">
+    JSON schema for the site manifest, including regexCheck and errorType.
+  </Card>
+  <Card title="Adding sites" icon="plus" href="/contributing/adding-sites">
+    How to contribute new site entries to the manifest.
+  </Card>
+</CardGroup>

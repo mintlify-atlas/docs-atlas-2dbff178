@@ -1,0 +1,48 @@
+---
+title: "Introduction"
+description: "Sherlock is an open-source OSINT tool that finds social media accounts by username across 400+ networks."
+---
+
+Sherlock searches for a username across 400+ social networks simultaneously, returning direct links to every account it finds. Give it a username and within seconds you have a map of that person's online presence.
+
+## What you can do with Sherlock
+
+- **OSINT investigations** — build a profile of a target's online presence from a single username
+- **Penetration testing** — enumerate exposed accounts during reconnaissance
+- **Security research** — study username reuse and cross-platform identity patterns
+- **Digital forensics** — trace accounts linked to an incident or identity
+- **Personal audits** — verify where your own username appears across the web
+
+## Key capabilities
+
+- Searches 400+ social networks, forums, gaming platforms, developer communities, and more in a single run
+- Concurrent requests via a multi-threaded HTTP session — all sites checked at the same time
+- `{?}` wildcard expands a single username into variants using `_`, `-`, and `.` separators
+- Export results as plain text, CSV, or Microsoft Excel XLSX
+- Route all requests through a proxy or Tor for anonymous investigations
+- Load a custom site manifest from a local file or a remote URL
+- NSFW sites excluded by default; opt in with `--nsfw`
+- Available as a Python package, Docker image, and community-maintained OS packages
+
+## Ethical and lawful use
+
+<Warning>
+  Sherlock is intended for lawful use only. Only investigate usernames you own or have explicit written permission to look up. Unauthorized reconnaissance may violate platform terms of service, computer fraud laws, and privacy regulations in your jurisdiction.
+</Warning>
+
+## Where to go next
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Sherlock via pipx, pip, Docker, or your system package manager
+  </Card>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Run your first username search in under a minute
+  </Card>
+  <Card title="Basic usage" icon="terminal" href="/usage/basic-usage">
+    Learn the common flags and search patterns
+  </Card>
+  <Card title="CLI reference" icon="book" href="/reference/cli-flags">
+    Full reference for every command-line flag and option
+  </Card>
+</CardGroup>

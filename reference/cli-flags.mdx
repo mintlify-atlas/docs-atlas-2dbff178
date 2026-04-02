@@ -1,0 +1,278 @@
+---
+title: "CLI Flags Reference"
+description: "Complete reference for all Sherlock command-line flags and options."
+---
+
+Sherlock is invoked as `sherlock [OPTIONS] USERNAMES...`. All flags are optional except for at least one username.
+
+```bash
+sherlock [--version] [-v] [-fo FOLDER] [-o FILE] [--csv] [--xlsx] [--txt]
+         [--site SITE_NAME] [-p PROXY_URL] [--dump-response] [-j JSON_FILE]
+         [--timeout TIMEOUT] [--print-all] [--print-found] [--no-color]
+         [-b] [-l] [--nsfw] [--ignore-exclusions]
+         USERNAMES [USERNAMES ...]
+```
+
+## Positional arguments
+
+<ParamField path="USERNAMES" type="string[]" required>
+  One or more usernames to search across social networks. Pass multiple usernames as space-separated values.
+
+  Use `{?}` as a placeholder to expand a single pattern into three variants — replacing `{?}` with `_`, `-`, and `.` respectively:
+
+  ```bash
+  # Search for john_doe, john-doe, and john.doe simultaneously
+  sherlock "john{?}doe"
+  ```
+</ParamField>
+
+## Output flags
+
+<ParamField path="--output" type="string">
+  **Short form:** `-o`
+
+  Write results to the specified file path. Only valid when searching a single username. Cannot be combined with `--folderoutput`.
+
+  ```bash
+  sherlock johndoe --output /tmp/results.txt
+  ```
+</ParamField>
+
+<ParamField path="--folderoutput" type="string">
+  **Short form:** `-fo`
+
+  Write each username's results to a separate file inside the specified folder. The folder is created if it does not exist. Cannot be combined with `--output`.
+
+  ```bash
+  sherlock johndoe janedoe --folderoutput ./results/
+  # Creates ./results/johndoe.txt and ./results/janedoe.txt
+  ```
+</ParamField>
+
+<ParamField path="--txt" type="boolean" default="false">
+  Write found usernames (one URL per line) to a `.txt` file. The file is named `{username}.txt` in the current directory, or inside `--folderoutput` if set.
+
+  ```bash
+  sherlock johndoe --txt
+  ```
+</ParamField>
+
+<ParamField path="--no-txt" type="boolean" default="false" deprecated>
+  Disable `.txt` file creation. **Deprecated** — retained only for workflow compatibility and will be removed in a future release. Use `--txt` (opt-in) instead, which is now the default-off behavior.
+</ParamField>
+
+<ParamField path="--csv" type="boolean" default="false">
+  Write results to a CSV file named `{username}.csv`. Columns: `username`, `name`, `url_main`, `url_user`, `exists`, `http_status`, `response_time_s`.
+
+  ```bash
+  sherlock johndoe --csv
+  ```
+</ParamField>
+
+<ParamField path="--xlsx" type="boolean" default="false">
+  Write results to a Microsoft Excel file named `{username}.xlsx`. URLs are written as `=HYPERLINK(...)` formulas for clickable cells.
+
+  ```bash
+  sherlock johndoe --xlsx
+  ```
+</ParamField>
+
+## Site selection flags
+
+<ParamField path="--site" type="string">
+  Limit analysis to a specific site. Repeat the flag to include multiple sites. Site names are matched case-insensitively.
+
+  ```bash
+  # Single site
+  sherlock johndoe --site GitHub
+
+  # Multiple sites
+  sherlock johndoe --site GitHub --site Twitter --site Instagram
+  ```
+
+  Sherlock exits with code `1` if all specified sites are not found in the data file.
+</ParamField>
+
+<ParamField path="--local" type="boolean" default="false">
+  **Short form:** `-l`
+
+  Force Sherlock to use the bundled local `data.json` instead of fetching the latest version from GitHub. Useful for offline use or reproducible runs.
+
+  ```bash
+  sherlock johndoe --local
+  ```
+</ParamField>
+
+<ParamField path="--json" type="string" default="null">
+  **Short form:** `-j`
+
+  Load site data from a custom JSON file or URL. Accepts:
+  - A local file path: `./my-sites.json`
+  - A remote URL ending in `.json`: `https://example.com/data.json`
+  - A GitHub pull request number (fetches the `data.json` from that PR's head commit)
+
+  ```bash
+  # Local file
+  sherlock johndoe --json ./custom-data.json
+
+  # Remote URL
+  sherlock johndoe --json https://raw.githubusercontent.com/sherlock-project/sherlock/main/sherlock_project/resources/data.json
+
+  # Pull request number (loads data from PR #1234)
+  sherlock johndoe --json 1234
+  ```
+</ParamField>
+
+<ParamField path="--nsfw" type="boolean" default="false">
+  Include NSFW sites (marked `isNSFW: true` in the data file). NSFW sites are excluded by default.
+
+  ```bash
+  sherlock johndoe --nsfw
+  ```
+</ParamField>
+
+<ParamField path="--ignore-exclusions" type="boolean" default="false">
+  Ignore the upstream false-positive exclusions list fetched from the `exclusions` branch. May return more results but also more false positives.
+
+  ```bash
+  sherlock johndoe --ignore-exclusions
+  ```
+</ParamField>
+
+## Network flags
+
+<ParamField path="--proxy" type="string" default="null">
+  **Short form:** `-p`
+
+  Route all requests through the specified proxy URL. Supports HTTP, HTTPS, and SOCKS5 proxies.
+
+  ```bash
+  # SOCKS5 proxy (Tor)
+  sherlock johndoe --proxy socks5://127.0.0.1:9050
+
+  # HTTP proxy
+  sherlock johndoe --proxy http://127.0.0.1:8080
+  ```
+</ParamField>
+
+<ParamField path="--timeout" type="number" default="60">
+  Maximum time in seconds to wait for a response from each site. Must be a positive number. Requests that exceed this threshold are marked `UNKNOWN`.
+
+  ```bash
+  # Faster scans, more timeouts
+  sherlock johndoe --timeout 10
+
+  # More patient for slow sites
+  sherlock johndoe --timeout 120
+  ```
+</ParamField>
+
+## Display flags
+
+<ParamField path="--verbose" type="boolean" default="false">
+  **Short forms:** `-v`, `-d`, `--debug`
+
+  Print extra debugging information including response times, HTTP status codes, and error details for each site checked.
+
+  ```bash
+  sherlock johndoe --verbose
+  ```
+</ParamField>
+
+<ParamField path="--print-all" type="boolean" default="false">
+  Print results for every site checked, including sites where the username was not found (`AVAILABLE`), errored (`UNKNOWN`), or blocked (`WAF`). By default, only claimed usernames are printed.
+
+  ```bash
+  sherlock johndoe --print-all
+  ```
+</ParamField>
+
+<ParamField path="--print-found" type="boolean" default="true">
+  Print sites where the username was found (`CLAIMED`). Enabled by default. Also controls which rows are included when exporting to CSV or XLSX.
+</ParamField>
+
+<ParamField path="--no-color" type="boolean" default="false">
+  Disable ANSI color codes in terminal output. Useful when piping output to files or tools that do not interpret color codes.
+
+  ```bash
+  sherlock johndoe --no-color | tee results.txt
+  ```
+</ParamField>
+
+<ParamField path="--browse" type="boolean" default="false">
+  **Short form:** `-b`
+
+  Open each claimed profile URL in the default system web browser as results are found.
+
+  ```bash
+  sherlock johndoe --browse
+  ```
+</ParamField>
+
+## Diagnostic flags
+
+<ParamField path="--version" type="boolean">
+  Print the Sherlock version string and exit.
+
+  ```bash
+  sherlock --version
+  # sherlock v0.16.0
+  ```
+</ParamField>
+
+<ParamField path="--dump-response" type="boolean" default="false">
+  Print the full HTTP response body and detection metadata to stdout for every site checked. Intended for debugging individual site entries.
+
+  Output includes: target name, username, target URL, detection method, response code, error text, and the full response body.
+
+  ```bash
+  sherlock johndoe --site GitHub --dump-response
+  ```
+
+  <Warning>
+    `--dump-response` produces very large output. Always combine it with `--site` to target a specific site.
+  </Warning>
+</ParamField>
+
+## Common combinations
+
+<CodeGroup>
+
+```bash Search multiple usernames to a folder
+sherlock alice bob charlie --folderoutput ./output --csv
+```
+
+```bash Targeted Tor-proxied search
+sherlock johndoe --proxy socks5://127.0.0.1:9050 --timeout 30
+```
+
+```bash Offline search with verbose output
+sherlock johndoe --local --verbose --print-all
+```
+
+```bash Debug a specific site entry
+sherlock testuser --site Reddit --dump-response --verbose
+```
+
+```bash Expand username variants
+sherlock "john{?}doe" --csv --txt
+```
+
+</CodeGroup>
+
+## See also
+
+<CardGroup cols={2}>
+  <Card title="Basic usage" icon="terminal" href="/usage/basic-usage">
+    Usage patterns and common workflows.
+  </Card>
+  <Card title="Output formats" icon="file-export" href="/usage/output-formats">
+    Details on TXT, CSV, and XLSX output.
+  </Card>
+  <Card title="Proxy and Tor" icon="shield" href="/usage/proxy-tor">
+    Routing Sherlock through proxies and Tor.
+  </Card>
+  <Card title="Exit codes" icon="circle-check" href="/reference/exit-codes">
+    Process exit codes and query status values.
+  </Card>
+</CardGroup>

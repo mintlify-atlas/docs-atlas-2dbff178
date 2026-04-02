@@ -1,0 +1,342 @@
+---
+title: "Detection Methods"
+description: "How Sherlock determines whether a username exists on a given site, including HTTP strategy, WAF detection, and regex pre-filtering."
+---
+
+Each site entry in `data.json` declares an `errorType` field that tells Sherlock how to interpret the HTTP response when checking for a username. Understanding detection methods is essential for accurately adding new sites and diagnosing unexpected results.
+
+## Overview
+
+Sherlock checks up to 20 sites concurrently using a thread pool. For each site, it:
+
+1. Validates the username against `regexCheck` (if present). If the username is invalid, assigns `ILLEGAL` and skips the request.
+2. Sends an HTTP request to `urlProbe` (or `url` if no probe URL is defined).
+3. Inspects the response using the method declared in `errorType`.
+4. Checks the response body for WAF fingerprints. If matched, assigns `WAF` regardless of declared `errorType`.
+5. Assigns a `QueryStatus`: `CLAIMED`, `AVAILABLE`, `UNKNOWN`, or `WAF`.
+
+```
+Username input
+     │
+     ▼
+regexCheck passes?──No──► ILLEGAL (no HTTP request)
+     │
+    Yes
+     ▼
+HTTP request sent (HEAD or GET, to urlProbe or url)
+     │
+     ▼
+Network error?──Yes──► UNKNOWN (error_context set)
+     │
+    No
+     ▼
+WAF fingerprint in body?──Yes──► WAF
+     │
+    No
+     ▼
+errorType logic (message / status_code / response_url)
+     │
+     ▼
+CLAIMED or AVAILABLE
+```
+
+## Detection methods
+
+### `status_code`
+
+The most common method (used by ~68% of sites in the manifest). Sherlock checks the HTTP status code of the response.
+
+**How it works:**
+
+1. Sherlock sends a `HEAD` request by default (no body download required).
+2. If the response code is in the `errorCode` list → `AVAILABLE`.
+3. If the response code is outside the 200–299 range (and not in `errorCode`) → `AVAILABLE`.
+4. If the response code is 2xx and not in `errorCode` → `CLAIMED`.
+
+```
+2xx (not in errorCode) → CLAIMED
+errorCode match        → AVAILABLE
+3xx / 4xx / 5xx        → AVAILABLE
+```
+
+**When to use it:**
+- The site returns a reliable 404 (or other non-2xx) for missing profiles.
+- The site returns 200 for existing profiles and a distinct code for missing ones.
+- You want maximum performance (HEAD requests are faster, transfer no body).
+
+**Site entry example:**
+
+```json
+{
+  "2Dimensions": {
+    "errorType": "status_code",
+    "url": "https://2Dimensions.com/a/{}",
+    "urlMain": "https://2Dimensions.com/",
+    "username_claimed": "blue"
+  }
+}
+```
+
+**Site entry with explicit error codes:**
+
+```json
+{
+  "ExampleSite": {
+    "errorType": "status_code",
+    "errorCode": [404, 410],
+    "url": "https://example.com/u/{}",
+    "urlMain": "https://example.com/",
+    "username_claimed": "admin"
+  }
+}
+```
+
+<Note>
+  If `errorCode` is omitted, Sherlock only treats 2xx as `CLAIMED`. All other responses are `AVAILABLE`. Most sites only need `errorCode: 404`, but including `errorCode` explicitly documents intent and handles edge cases like `410 Gone`.
+</Note>
+
+---
+
+### `message`
+
+Used when a site returns `200 OK` for both existing and missing profiles but includes an error string in the HTML body for missing ones. Sherlock downloads the full page and searches for the presence or absence of a specific text pattern.
+
+**How it works:**
+
+1. Sherlock sends a `GET` request (full body download required).
+2. If any string from `errorMsg` is found in the response body → `AVAILABLE`.
+3. If none of the `errorMsg` strings are found → `CLAIMED`.
+
+```
+errorMsg found in body     → AVAILABLE
+errorMsg not found in body → CLAIMED
+```
+
+**When to use it:**
+- The site returns `200 OK` for every URL whether the profile exists or not.
+- There is a reliable error string in the HTML for missing profiles (page title, heading, or error message).
+- The error string does not appear on real profile pages.
+
+**Site entry example:**
+
+```json
+{
+  "1337x": {
+    "errorType": "message",
+    "errorMsg": [
+      "<title>Error something went wrong.</title>",
+      "<head><title>404 Not Found</title></head>"
+    ],
+    "regexCheck": "^[A-Za-z0-9]{4,12}$",
+    "url": "https://www.1337x.to/user/{}/",
+    "urlMain": "https://www.1337x.to/",
+    "username_claimed": "FitGirl"
+  }
+}
+```
+
+<Warning>
+  Choose `errorMsg` strings carefully. A string that appears on both profile pages and error pages will produce false positives. Prefer strings from the `<title>` tag or a unique error heading rather than generic phrases like `"Not Found"`.
+</Warning>
+
+---
+
+### `response_url`
+
+Used when a site redirects to a different URL when a profile does not exist (e.g., redirecting to the homepage or a login page). Sherlock detects the presence of a redirect without following it.
+
+**How it works:**
+
+1. Sherlock sends a `GET` request with **redirects disabled** (`allow_redirects=False`).
+2. If the response code is 200–299 → `CLAIMED` (the profile URL responded directly, no redirect).
+3. If the response code is 300 or higher → `AVAILABLE` (the server issued a redirect, indicating absence).
+
+```
+200–299 (no redirect) → CLAIMED
+300+    (redirect)    → AVAILABLE
+```
+
+The `errorUrl` field documents the expected redirect destination but is not evaluated at runtime — only the status code is checked.
+
+**When to use it:**
+- Missing profiles produce a `301` or `302` redirect to a login page or homepage.
+- The redirect is consistent and reliable across all missing usernames.
+
+**Site entry example:**
+
+```json
+{
+  "Avizo": {
+    "errorType": "response_url",
+    "errorUrl": "https://www.avizo.cz/",
+    "url": "https://www.avizo.cz/{}/",
+    "urlMain": "https://www.avizo.cz/",
+    "username_claimed": "blue"
+  }
+}
+```
+
+---
+
+### Combining methods (array `errorType`)
+
+`errorType` accepts an array of method names. All listed methods are evaluated, and `AVAILABLE` from any method takes precedence over `CLAIMED` unless a prior method has already resolved to `AVAILABLE`.
+
+Evaluation order within the source code:
+1. `message` is checked first.
+2. `status_code` is checked second (only if not already `AVAILABLE`).
+3. `response_url` is checked third (only if not already `AVAILABLE`).
+
+```json
+{
+  "errorType": ["message", "status_code"]
+}
+```
+
+Use a combined `errorType` when a single method is insufficient — for example, when a site returns `200` with an error page body for missing users (needs `message`) but also returns `404` for permanently deleted accounts (needs `status_code`).
+
+<Note>
+  As of the current manifest, no sites use an array `errorType`. The feature exists in the schema and runtime for future use.
+</Note>
+
+## `urlProbe`: separate probe URL
+
+By default, Sherlock probes the `url` (the user-visible profile URL). When `urlProbe` is defined, the HTTP request goes to `urlProbe` instead, while `url` continues to be shown in output as the profile link.
+
+Use `urlProbe` when:
+- The profile page requires JavaScript rendering and returns unreliable content to a plain HTTP client.
+- There is an API endpoint (REST, GraphQL) that returns a reliable status code without loading the full page.
+- A POST to an API is cleaner than a GET to the profile URL.
+
+**Example — GraphQL API as probe:**
+
+```json
+{
+  "Anilist": {
+    "errorType": "status_code",
+    "regexCheck": "^[A-Za-z0-9]{2,20}$",
+    "request_method": "POST",
+    "request_payload": {
+      "query": "query($name:String){User(name:$name){id}}",
+      "variables": {
+        "name": "{}"
+      }
+    },
+    "url": "https://anilist.co/user/{}/",
+    "urlMain": "https://anilist.co/",
+    "urlProbe": "https://graphql.anilist.co/",
+    "username_claimed": "Josh"
+  }
+}
+```
+
+Here the HTTP POST goes to the GraphQL endpoint (`urlProbe`), but the profile link shown to the user is `https://anilist.co/user/Josh/` (`url`).
+
+## `regexCheck`: pre-flight validation
+
+Before making any HTTP request, Sherlock tests the username against the `regexCheck` pattern using `re.search()`. If the pattern does not match, the username is assigned `ILLEGAL` and the site is skipped.
+
+This avoids sending requests that would always return an error — for example, sending a 40-character username to a site that only accepts up to 15 characters.
+
+```json
+"regexCheck": "^[A-Za-z0-9_]{1,15}$"
+```
+
+`ILLEGAL` results:
+- Are not counted as errors.
+- Are not written to output files by default.
+- Appear in terminal output only with `--print-all`.
+
+## HEAD vs GET request selection
+
+Sherlock automatically picks the HTTP method based on detection needs, unless `request_method` is explicitly set in the site entry:
+
+| Condition | Method used |
+|-----------|-------------|
+| `errorType` is `"status_code"` and no `request_method` set | `HEAD` |
+| `errorType` is `"message"` or `"response_url"` and no `request_method` set | `GET` |
+| `request_method` explicitly set in entry | As specified |
+
+`HEAD` requests skip the response body, making them significantly faster for `status_code` detection where only the status code matters. `GET` is used whenever Sherlock needs to read the response body.
+
+## WAF detection
+
+After a successful HTTP response, Sherlock scans the response body for known WAF fingerprints before applying `errorType` logic. A WAF hit immediately assigns `WAF` status and skips further detection.
+
+Current fingerprints (checked via substring match in `r.text`):
+
+```python
+WAFHitMsgs = [
+    # Cloudflare challenge page (2024-05-13)
+    r'.loading-spinner{visibility:hidden}body.no-js .challenge-running...',
+    # Cloudflare error page (2024-11-11)
+    r'<span id="challenge-error-text">',
+    # AWS CloudFront WAF (2024-11-11)
+    r'AwsWafIntegration.forceRefreshToken',
+    # PerimeterX / Human Security (2024-04-09)
+    r'{return l.onPageView}}),Object.defineProperty(r,"perimeterxIdentifiers"...',
+]
+```
+
+WAF fingerprints are intentionally narrow to avoid false positives. When a new WAF system starts blocking Sherlock, a new fingerprint should be added with a comment indicating the target and date.
+
+<Warning>
+  `WAF` results are **indeterminate** — they do not confirm or deny the username's existence. Sites that return WAF challenge pages frequently should be considered unreliable until the blocking is resolved.
+</Warning>
+
+## Concurrency
+
+Sherlock uses `requests-futures` to run up to **20 HTTP requests simultaneously** via a thread pool. All futures are created first (dispatching all requests in parallel), then collected and evaluated sequentially.
+
+```python
+# From sherlock.py
+if len(site_data) >= 20:
+    max_workers = 20
+else:
+    max_workers = len(site_data)
+```
+
+This means scanning 400+ sites takes roughly the time of the slowest ~20 sites, not the sum of all site response times.
+
+## Choosing a detection method for a new site
+
+<Steps>
+  <Step title="Check what the site returns for a missing profile">
+    Navigate to a URL with a non-existent username (e.g., `https://example.com/u/thisuserdoesnotexist12345`). Note the HTTP status code and response body.
+  </Step>
+  <Step title="Pick the appropriate method">
+    - **404 or other non-2xx status** for missing profiles → use `status_code`
+    - **200 OK with an error message in the HTML** for missing profiles → use `message`
+    - **Redirect to homepage or login** for missing profiles → use `response_url`
+  </Step>
+  <Step title="Verify with a known claimed username">
+    Set `username_claimed` to a real, active username. Run Sherlock with `--dump-response --site SiteName` and confirm the claimed username returns `CLAIMED` and a missing username returns `AVAILABLE`.
+
+    ```bash
+    sherlock testuser --site SiteName --dump-response
+    ```
+  </Step>
+  <Step title="Add a regexCheck if the site has username restrictions">
+    Check the site's signup page or terms for username format rules. Add a `regexCheck` pattern to avoid sending requests for usernames that would always return an error regardless of existence.
+  </Step>
+  <Step title="Consider urlProbe for API-backed sites">
+    If the site has a public API that returns reliable status codes, use `urlProbe` to target the API endpoint directly. This produces cleaner results than scraping the profile page.
+  </Step>
+</Steps>
+
+## See also
+
+<CardGroup cols={2}>
+  <Card title="Site data schema" icon="file-code" href="/reference/data-schema">
+    Full reference for all fields in a site entry.
+  </Card>
+  <Card title="Exit codes & status values" icon="circle-check" href="/reference/exit-codes">
+    QueryStatus enum values and what they mean.
+  </Card>
+  <Card title="Adding sites" icon="plus" href="/contributing/adding-sites">
+    Contribution guide for new site entries.
+  </Card>
+  <Card title="CLI flags reference" icon="terminal" href="/reference/cli-flags">
+    All command-line options including --dump-response for debugging.
+  </Card>
+</CardGroup>

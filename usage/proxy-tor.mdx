@@ -1,0 +1,95 @@
+---
+title: "Proxy & Tor"
+description: "Route Sherlock requests through an HTTP or SOCKS5 proxy, including the Tor network, for anonymous investigations."
+---
+
+Use `--proxy PROXY_URL` (or `-p PROXY_URL`) to route all Sherlock requests through a proxy server. Both HTTP and SOCKS5 proxies are supported, making it straightforward to route traffic through Tor or any other proxy.
+
+## Basic proxy usage
+
+```bash
+sherlock --proxy socks5://127.0.0.1:1080 user123
+```
+
+```bash
+sherlock --proxy http://proxy.example.com:8080 user123
+```
+
+When a proxy is configured, Sherlock prints a confirmation line at startup:
+
+```
+Using the proxy: socks5://127.0.0.1:1080
+```
+
+The proxy URL is passed directly to the underlying `requests` library and applies to both `http` and `https` traffic.
+
+## Common proxy URL formats
+
+| Type | Example URL |
+| ---- | ----------- |
+| SOCKS5 | `socks5://127.0.0.1:1080` |
+| SOCKS5 with auth | `socks5://user:pass@127.0.0.1:1080` |
+| HTTP | `http://proxy.example.com:8080` |
+| HTTP with auth | `http://user:pass@proxy.example.com:8080` |
+
+## Using Tor
+
+Tor exposes a local SOCKS5 proxy at `127.0.0.1:9050` by default. Once the Tor service is running on your system, pass its address via `--proxy`:
+
+```bash
+sherlock --proxy socks5://127.0.0.1:9050 user123
+```
+
+<Note>
+  Tor must be separately installed and running before you can use it with Sherlock. Download it from [torproject.org](https://www.torproject.org/download/).
+</Note>
+
+<Warning>
+  Routing requests through Tor significantly increases total runtime because Tor circuits introduce latency on every request.
+</Warning>
+
+## Example commands
+
+<CodeGroup>
+
+```bash SOCKS5 proxy
+sherlock --proxy socks5://127.0.0.1:1080 user123
+```
+
+```bash HTTP proxy
+sherlock --proxy http://10.0.0.1:3128 user123
+```
+
+```bash Tor (default SOCKS5 port)
+sherlock --proxy socks5://127.0.0.1:9050 user123
+```
+
+```bash Proxy + verbose output
+sherlock --proxy socks5://127.0.0.1:1080 --verbose user123
+```
+
+</CodeGroup>
+
+## Verifying your connection
+
+Before running a full investigation, verify that your proxy is working by limiting the search to a single well-known site:
+
+```bash
+sherlock --proxy socks5://127.0.0.1:1080 --site GitHub user123
+```
+
+If the request succeeds, your proxy is configured correctly. See [Advanced options](/usage/advanced-options) for more on `--site`.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Basic usage" icon="terminal" href="/usage/basic-usage">
+    Run your first username search
+  </Card>
+  <Card title="Advanced options" icon="sliders" href="/usage/advanced-options">
+    Limit searches to specific sites, adjust timeouts, and more
+  </Card>
+  <Card title="CLI flags reference" icon="book" href="/reference/cli-flags">
+    Full reference for every available flag
+  </Card>
+</CardGroup>

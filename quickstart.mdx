@@ -1,80 +1,107 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quick start"
+description: "Run your first Sherlock username search in under a minute."
 ---
 
-## Get started in three steps
+<Steps>
+  <Step title="Install Sherlock">
+    The fastest way to get started is with pipx, which installs Sherlock into an isolated environment:
 
-Get your documentation site running locally and make your first customization.
+    ```bash
+    pipx install sherlock-project
+    ```
 
-### Step 1: Set up your local environment
+    For other installation options, see the [installation guide](/installation).
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Run your first search">
+    Pass a username as the first argument:
 
-### Step 2: Deploy your changes
+    ```bash
+    sherlock user123
+    ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    Sherlock probes 400+ sites concurrently and prints each result as it arrives:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```console
+    [*] Checking username user123 on:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    [+] 1337x: https://www.1337x.to/user/user123/
+    [+] GitHub: https://www.github.com/user123
+    [+] HackerNews: https://news.ycombinator.com/user?id=user123
+    ...
+    [*] Search completed with 23 results
+    ```
 
-### Step 3: Go live
+    Lines starting with `[+]` are confirmed accounts. By default Sherlock prints results to the terminal only.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <Tip>
+      To also save results to a file, add `--txt`. This writes `user123.txt` with one URL per line plus a total count. See [output formats](/usage/output-formats) for CSV and XLSX options.
+    </Tip>
+  </Step>
+
+  <Step title="Search multiple usernames at once">
+    Pass more than one username in a single command:
+
+    ```bash
+    sherlock user1 user2 user3
+    ```
+
+    Sherlock runs a full search for each username in sequence. Results are saved to separate files: `user1.txt`, `user2.txt`, and `user3.txt`.
+
+    To save the files to a specific folder, use `--folderoutput`:
+
+    ```bash
+    sherlock user1 user2 user3 --folderoutput ./results
+    ```
+  </Step>
+
+  <Step title="Check username variants with {?}">
+    Many people register with slight variations of the same base name (`user_123`, `user-123`, `user.123`). Use the `{?}` wildcard to check all three separators in one run:
+
+    ```bash
+    sherlock "user{?}123"
+    ```
+
+    Sherlock expands this into three separate searches: `user_123`, `user-123`, and `user.123`, then saves a result file for each variant.
+  </Step>
+
+  <Step title="Save results to a file">
+    By default Sherlock only prints to the terminal. To save results to `user123.txt`, pass `--txt`:
+
+    ```bash
+    sherlock user123 --txt
+    ```
+
+    The file contains one profile URL per line and a total count at the end:
+
+    ```
+    https://www.1337x.to/user/user123/
+    https://www.github.com/user123
+    https://news.ycombinator.com/user?id=user123
+    ...
+    Total Websites Username Detected On : 23
+    ```
+
+    <Note>
+      To export results in CSV or Excel format instead, use `--csv` or `--xlsx`. See [output formats](/usage/output-formats) for details.
+    </Note>
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Basic usage" icon="terminal" href="/usage/basic-usage">
+    Learn the common flags: filtering by site, adjusting timeout, and more
+  </Card>
+  <Card title="Output formats" icon="file-export" href="/usage/output-formats">
+    Export results as TXT, CSV, or XLSX
+  </Card>
+  <Card title="Proxy & Tor" icon="shield" href="/usage/proxy-tor">
+    Route requests through a proxy or Tor for anonymous investigations
+  </Card>
+  <Card title="CLI reference" icon="book" href="/reference/cli-flags">
+    Full reference for every command-line flag and option
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

@@ -1,0 +1,268 @@
+---
+title: "Adding Sites"
+description: "How to add a new social network to Sherlock's site list and submit a pull request."
+---
+
+Sherlock stores all site definitions in a single JSON manifest file at `sherlock_project/resources/data.json`. Adding a new site means adding one entry to that file.
+
+## Entry structure
+
+Every entry is keyed by the human-readable site name. Four fields are required; the rest are optional depending on the detection method you choose.
+
+```json
+"SiteName": {
+  "url": "https://example.com/users/{}",
+  "urlMain": "https://example.com/",
+  "errorType": "status_code",
+  "username_claimed": "blue"
+}
+```
+
+### Required fields
+
+| Field | Type | Description |
+|---|---|---|
+| `url` | string | Profile URL with `{}` as the username placeholder |
+| `urlMain` | string | Site homepage — used as the canonical link in output |
+| `errorType` | string | Detection method: `status_code`, `message`, or `response_url` |
+| `username_claimed` | string | A real, existing username on this site — used for self-tests |
+
+### Optional fields
+
+| Field | Type | Description |
+|---|---|---|
+| `urlProbe` | string | Alternative URL Sherlock probes when the profile URL itself can't be used reliably (e.g. a JSON API endpoint) |
+| `regexCheck` | string | Regex that valid usernames must match — Sherlock skips the site if the username doesn't match |
+| `headers` | object | Extra HTTP headers to include with the request |
+| `request_method` | string | HTTP method: `GET`, `POST`, `HEAD`, or `PUT`. Defaults to `HEAD` for `status_code` detection, `GET` for all others. |
+| `request_payload` | object | Request body for `POST` entries — use `{}` as the username placeholder inside values |
+| `isNSFW` | boolean | Set to `true` for adult content sites; excluded unless `--nsfw` is passed |
+| `tags` | string or array | `"adult"` or `"gaming"` (or both as an array) |
+| `__comment__` | string | Inline note for maintainers when a commit message alone isn't enough |
+
+### `errorType`-specific fields
+
+`message` and `response_url` each require one companion field. `status_code` has an optional companion field.
+
+| `errorType` | Field | Required? | Description |
+|---|---|---|---|
+| `status_code` | `errorCode` (int or array) | Optional | HTTP status code(s) that indicate "not found". If omitted, any non-2xx response means `AVAILABLE`. |
+| `message` | `errorMsg` (string or array) | **Required** | String(s) present in the response body when the username does **not** exist |
+| `response_url` | `errorUrl` (string) | **Required** | URL that the site redirects to when the username does **not** exist |
+
+<Note>
+`errorType` can also be an array (e.g. `["status_code", "message"]`) when a site uses multiple signals. Supply all corresponding error fields when doing so.
+</Note>
+
+---
+
+## Examples by detection method
+
+<Tabs>
+  <Tab title="status_code">
+    The simplest method. Sherlock requests the profile URL and checks the HTTP response code. Use this when a missing profile returns a `404` (or any non-`200` code listed in `errorCode`).
+
+    ```json
+    "GitHub": {
+      "errorType": "status_code",
+      "errorCode": 404,
+      "url": "https://github.com/{}",
+      "urlMain": "https://github.com/",
+      "username_claimed": "blue"
+    }
+    ```
+
+    <Tip>
+      `errorCode` can be an array (`[404, 410]`) when a site may return different codes for a missing profile.
+    </Tip>
+  </Tab>
+
+  <Tab title="message">
+    Sherlock fetches the page and searches the response body for `errorMsg`. Use this when missing profiles return `200 OK` but contain a recognisable error string.
+
+    ```json
+    "Archive.org": {
+      "errorType": "message",
+      "errorMsg": [
+        "could not fetch an account with user item identifier",
+        "The resource could not be found",
+        "Internet Archive services are temporarily offline"
+      ],
+      "url": "https://archive.org/details/@{}",
+      "urlMain": "https://archive.org",
+      "urlProbe": "https://archive.org/details/@{}?noscript=true",
+      "username_claimed": "blue"
+    }
+    ```
+
+    <Tip>
+      Supply multiple strings in `errorMsg` to handle variants of the not-found message (including maintenance pages that would otherwise produce false negatives).
+    </Tip>
+  </Tab>
+
+  <Tab title="response_url">
+    Sherlock follows redirects and compares the final URL to `errorUrl`. Use this when missing profiles silently redirect to the homepage or a generic error page.
+
+    ```json
+    "Avizo": {
+      "errorType": "response_url",
+      "errorUrl": "https://www.avizo.cz/",
+      "url": "https://www.avizo.cz/{}/",
+      "urlMain": "https://www.avizo.cz/",
+      "username_claimed": "blue"
+    }
+    ```
+  </Tab>
+
+  <Tab title="POST request">
+    Some sites expose a JSON API. Use `urlProbe` for the API endpoint and supply `request_method` and `request_payload`.
+
+    ```json
+    "Anilist": {
+      "errorType": "status_code",
+      "request_method": "POST",
+      "request_payload": {
+        "query": "query($name:String){User(name:$name){id}}",
+        "variables": {
+          "name": "{}"
+        }
+      },
+      "url": "https://anilist.co/user/{}/",
+      "urlMain": "https://anilist.co/",
+      "urlProbe": "https://graphql.anilist.co/",
+      "username_claimed": "Josh"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Choosing a detection method
+
+<AccordionGroup>
+  <Accordion title="When to use status_code">
+    Use `status_code` when:
+    - The site returns a clean `404` for non-existent profiles
+    - The site returns any non-`200` status for missing profiles
+
+    This is the most reliable method and should be preferred when the site supports it.
+  </Accordion>
+
+  <Accordion title="When to use message">
+    Use `message` when:
+    - Missing profiles return `200 OK` with an error string in the body
+    - You can identify a stable, unique substring present only in the not-found page
+
+    Avoid substrings that also appear on existing profile pages.
+  </Accordion>
+
+  <Accordion title="When to use response_url">
+    Use `response_url` when:
+    - Missing profiles redirect to the homepage or a generic URL
+    - Existing profiles stay at their own URL
+
+    Set `errorUrl` to the exact final URL of the redirect (including trailing slash if present).
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Testing your entry
+
+After adding your entry to `data.json`, verify it works before opening a PR.
+
+<Steps>
+  <Step title="Test detection of an existing account">
+    Run Sherlock against the `username_claimed` value you provided, scoped to just your new site:
+
+    ```bash
+    sherlock --local --site "YourSite" username_claimed_value
+    ```
+
+    You should see a `[+]` result (found). If you see `[-]` (not found), your entry is misconfigured.
+  </Step>
+
+  <Step title="Test detection of a non-existent account">
+    Run against a username that definitely does not exist on the site:
+
+    ```bash
+    sherlock --local --site "YourSite" zzz_this_user_does_not_exist_zzz
+    ```
+
+    You should see `[-]` (not found). If you see `[+]`, your detection method is producing false positives.
+  </Step>
+
+  <Step title="Debug with --dump-response">
+    If results are unexpected, use `--dump-response` to inspect what Sherlock actually receives:
+
+    ```bash
+    sherlock --local --site "YourSite" --dump-response some_username
+    ```
+
+    This prints the response status code, final URL, and body — use it to confirm which detection method and error value is correct.
+  </Step>
+
+  <Step title="Validate the schema">
+    Run the manifest test to confirm your JSON is schema-valid:
+
+    ```bash
+    pytest tests/test_manifest.py
+    ```
+  </Step>
+</Steps>
+
+---
+
+## `regexCheck` for username validation
+
+If the site only accepts usernames that match a specific pattern, add a `regexCheck` field. Sherlock will skip the site entirely when the provided username cannot possibly be valid.
+
+```json
+"Academia.edu": {
+  "errorType": "status_code",
+  "regexCheck": "^[^.]*$",
+  "url": "https://independent.academia.edu/{}",
+  "urlMain": "https://www.academia.edu/",
+  "username_claimed": "blue"
+}
+```
+
+Make sure your regex is anchored (`^` and `$`) and matches the `username_claimed` value you provide — otherwise the test suite will fail.
+
+---
+
+## Submitting a pull request
+
+<Steps>
+  <Step title="Fork and branch">
+    Fork [sherlock-project/sherlock](https://github.com/sherlock-project/sherlock) on GitHub and create a branch for your change.
+  </Step>
+
+  <Step title="Add your entry to data.json">
+    Entries in `data.json` are kept in alphabetical order. Insert your entry in the correct position.
+  </Step>
+
+  <Step title="Run tests locally">
+    ```bash
+    pip install -e ".[dev]"
+    pytest tests/test_manifest.py
+    ```
+  </Step>
+
+  <Step title="Open the PR">
+    Push your branch and open a pull request against `main`. Include:
+    - The site name and URL
+    - Which `errorType` you used and why
+    - Output from your manual test run confirming both found and not-found cases work
+  </Step>
+</Steps>
+
+<CardGroup cols={2}>
+  <Card title="Data schema reference" icon="file-code" href="/reference/data-schema">
+    Full reference for every field in data.json
+  </Card>
+  <Card title="Detection methods" icon="radar" href="/reference/detection-methods">
+    In-depth explanation of how each errorType works
+  </Card>
+</CardGroup>

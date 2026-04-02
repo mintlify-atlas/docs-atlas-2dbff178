@@ -1,0 +1,185 @@
+---
+title: "Advanced options"
+description: "Fine-tune Sherlock searches with site filtering, timeouts, custom data sources, and debugging tools."
+---
+
+<AccordionGroup>
+
+  <Accordion title="--site SITE_NAME — limit search to specific sites">
+    Restrict the search to one or more named sites instead of checking all 400+. The `--site` flag can be specified multiple times.
+
+    ```bash
+    # Search only GitHub
+    sherlock --site GitHub user123
+
+    # Search GitHub and Reddit
+    sherlock --site GitHub --site Reddit user123
+    ```
+
+    Site names are matched case-insensitively against the `name` field in `data.json`. If a requested site name is not found, Sherlock prints an error and exits.
+
+    <Tip>
+    Combining `--site` with `--proxy` is a quick way to verify that your proxy is working before running a full investigation.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="--timeout SECONDS — request timeout">
+    Set the maximum time in seconds to wait for a response from each site. The default is `60` seconds.
+
+    ```bash
+    # Reduce timeout to 15 seconds for faster (less thorough) results
+    sherlock --timeout 15 user123
+
+    # Increase timeout to 120 seconds for slow or rate-limited sites
+    sherlock --timeout 120 user123
+    ```
+
+    The value must be a positive number (decimals are accepted). Sites that do not respond within the timeout are recorded as errors, not as "not found".
+
+    <Note>
+    Lowering the timeout speeds up the overall run but may produce false negatives for sites that are slow to respond. The default of 60 seconds is a safe starting point for most networks.
+    </Note>
+  </Accordion>
+
+  <Accordion title="--nsfw — include NSFW sites">
+    By default Sherlock excludes sites tagged as NSFW in the site manifest. Pass `--nsfw` to include them:
+
+    ```bash
+    sherlock --nsfw user123
+    ```
+
+    NSFW sites are included in the search even when using `--site` to limit results, as long as `--nsfw` is also present.
+  </Accordion>
+
+  <Accordion title="--ignore-exclusions — include upstream-excluded sites">
+    The Sherlock project maintains a list of sites known to produce false positives. These sites are excluded from results by default to improve accuracy. Pass `--ignore-exclusions` to disable this filter:
+
+    ```bash
+    sherlock --ignore-exclusions user123
+    ```
+
+    <Warning>
+    Enabling this flag may return more results, but some of them may be false positives — sites that report a profile exists even when the username is unclaimed. Use this flag with caution and verify results manually.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="--local / -l — force use of local data.json">
+    By default Sherlock fetches the latest site data from GitHub on each run. Pass `--local` to force it to use only the bundled `data.json` file that shipped with your installed version. The false-positive exclusion list is also skipped when `--local` is used.
+
+    ```bash
+    sherlock --local user123
+    ```
+
+    This is useful in air-gapped environments or when you want reproducible results from a fixed site list.
+  </Accordion>
+
+  <Accordion title="--json FILE / -j FILE — load custom site data">
+    Load site definitions from a custom JSON file, a remote URL, or a GitHub pull request number instead of the default bundled data.
+
+    **Local file:**
+
+    ```bash
+    sherlock --json /path/to/my-sites.json user123
+    ```
+
+    **Remote URL:**
+
+    ```bash
+    sherlock --json https://example.com/custom-data.json user123
+    ```
+
+    **GitHub pull request number:**
+
+    Pass a numeric pull request number from the [sherlock-project/sherlock](https://github.com/sherlock-project/sherlock) repository. Sherlock fetches the `data.json` from the head commit of that PR:
+
+    ```bash
+    # Test with data from pull request #1234
+    sherlock --json 1234 user123
+    ```
+
+    This is particularly useful for contributors who want to test new site definitions before they are merged. See [Adding sites](/contributing/adding-sites) for the data format.
+  </Accordion>
+
+  <Accordion title="--dump-response — dump HTTP responses for debugging">
+    Print detailed information about every HTTP response to stdout. For each site Sherlock checks, the following is printed:
+
+    - Target site name and username
+    - Target URL and probe URL
+    - Detection method and error codes
+    - Full HTTP response body
+    - Final verdict (`CLAIMED`, `AVAILABLE`, `UNKNOWN`, etc.)
+
+    ```bash
+    sherlock --dump-response --site GitHub user123
+    ```
+
+    Output example:
+
+    ```
+    +++++++++++++++++++++
+    TARGET NAME   : GitHub
+    USERNAME      : user123
+    TARGET URL    : https://www.github.com/user123
+    TEST METHOD   : ['status_code']
+    STATUS CODES  : [404]
+    Results...
+    RESPONSE CODE : 200
+    >>>>> BEGIN RESPONSE TEXT
+    <!DOCTYPE html>...
+    <<<<< END RESPONSE TEXT
+    VERDICT       : QueryStatus.CLAIMED
+    +++++++++++++++++++++
+    ```
+
+    <Tip>
+    Combine `--dump-response` with `--site` to inspect a single site at a time. Dumping responses for all 400+ sites produces an enormous amount of output.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="--version — display version information">
+    Print the installed Sherlock version and exit:
+
+    ```bash
+    sherlock --version
+    ```
+
+    Example output:
+
+    ```
+    sherlock v0.16.0
+    ```
+
+    Sherlock also checks for newer releases on startup and prints an update notice if one is available.
+  </Accordion>
+
+</AccordionGroup>
+
+## Quick reference
+
+| Flag | Short | Default | Description |
+| ---- | ----- | ------- | ----------- |
+| `--site SITE_NAME` | — | all sites | Limit search to named site(s); repeatable |
+| `--timeout SECONDS` | — | `60` | Per-request timeout in seconds |
+| `--nsfw` | — | off | Include NSFW sites |
+| `--ignore-exclusions` | — | off | Include upstream false-positive exclusions |
+| `--local` | `-l` | off | Use bundled `data.json` only |
+| `--json FILE` | `-j` | — | Custom site data file, URL, or PR number |
+| `--dump-response` | — | off | Print full HTTP responses to stdout |
+| `--version` | — | — | Print version and exit |
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Basic usage" icon="terminal" href="/usage/basic-usage">
+    Core search commands and output control
+  </Card>
+  <Card title="Output formats" icon="file-export" href="/usage/output-formats">
+    Save results as TXT, CSV, or XLSX
+  </Card>
+  <Card title="Custom site data" icon="database" href="/configuration/custom-data">
+    Build and load your own site definitions
+  </Card>
+  <Card title="CLI flags reference" icon="book" href="/reference/cli-flags">
+    Full reference for every available flag
+  </Card>
+</CardGroup>
